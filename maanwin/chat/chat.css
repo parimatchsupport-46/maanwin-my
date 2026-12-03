@@ -70,12 +70,12 @@ body {
 }
 
 .agent-logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
   overflow: hidden;
   background: var(--soft);
-  border: 1px solid var(--border);
+  border: 2px solid rgba(249, 115, 22, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -85,8 +85,9 @@ body {
 .agent-logo img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  padding: 4px;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
 }
 
 .peer-meta b {
@@ -228,43 +229,91 @@ body {
   opacity: 0.7;
 }
 
-.msg-actions {
-  display: flex;
-  gap: 4px;
-  margin-top: 5px;
-  flex-wrap: wrap;
+.msg-menu {
+  position: absolute;
+  top: 5px;
+  right: 6px;
 }
 
-.msg-actions button {
-  border: 1px solid var(--stroke);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 11px;
-  font-family: inherit;
-  padding: 3px 8px;
+.msg-more {
+  width: 26px;
+  height: 26px;
+  border: none;
   border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.msg-more:hover,
+.msg-more[aria-expanded="true"] {
+  opacity: 1;
+  background: rgba(127, 154, 181, 0.16);
+}
+
+.msg.mine .msg-more:hover,
+.msg.mine .msg-more[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.msg-more svg {
+  width: 17px;
+  height: 17px;
+}
+
+.msg-menu-pop {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  z-index: 30;
+  min-width: 126px;
+  padding: 5px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.msg-menu-pop[hidden] {
+  display: none;
+}
+
+.msg-menu-pop button {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+  padding: 8px 11px;
+  border-radius: 8px;
   cursor: pointer;
 }
 
-.msg-actions button:hover {
+.msg-menu-pop button:hover {
+  background: var(--soft);
   color: var(--primary);
-  border-color: var(--primary);
 }
 
-.msg.mine .msg-actions button {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.35);
-  color: #F1F7FF;
-}
-
-.msg.mine .msg-actions button:hover {
-  border-color: #fff;
-  color: #fff;
-}
-
-.msg-actions .danger:hover {
+.msg-menu-pop button.danger {
   color: var(--red);
-  border-color: var(--red);
+}
+
+.msg-menu-pop button.danger:hover {
+  background: rgba(251, 91, 91, 0.12);
+  color: var(--red);
+}
+
+.msg .mt {
+  padding-right: 22px;
 }
 
 .typing {
@@ -382,8 +431,13 @@ body {
 }
 
 .icon-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .send-btn {
@@ -403,8 +457,14 @@ body {
 }
 
 .send-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
 }
 
 .send-btn:disabled {

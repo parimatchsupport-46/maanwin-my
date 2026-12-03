@@ -1330,6 +1330,20 @@ function cancelRoomReply() {
   document.getElementById("roomReplyBar").hidden = true;
 }
 
+function closeAllRoomMenus() {
+  document.querySelectorAll("#roomMsgs .msg-menu-pop").forEach((menu) => {
+    menu.hidden = true;
+  });
+  document.querySelectorAll("#roomMsgs .msg-more").forEach((btn) => {
+    btn.setAttribute("aria-expanded", "false");
+  });
+}
+
+document.addEventListener("click", closeAllRoomMenus);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeAllRoomMenus();
+});
+
 function buildRoomMessage(m) {
   const mine = m.sender === "admin";
   const el = document.createElement("div");
@@ -1380,13 +1394,32 @@ function buildRoomMessage(m) {
     if (m.type === "text") actions.push('<button type="button" data-act="edit">Edit</button>');
     actions.push('<button type="button" data-act="delete" class="danger">Delete</button>');
   }
-  inner += '<div class="msg-actions">' + actions.join("") + "</div>";
+  inner +=
+    '<div class="msg-menu">' +
+    '<button type="button" class="msg-more" aria-label="Message options" aria-expanded="false">' +
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>' +
+    "</button>" +
+    '<div class="msg-menu-pop" hidden>' +
+    actions.join("") +
+    "</div></div>";
 
   el.innerHTML = inner;
+
+  const moreBtn = el.querySelector(".msg-more");
+  const pop = el.querySelector(".msg-menu-pop");
+  moreBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const wasOpen = !pop.hidden;
+    closeAllRoomMenus();
+    pop.hidden = wasOpen;
+    moreBtn.setAttribute("aria-expanded", String(!wasOpen));
+  });
+  pop.addEventListener("click", (e) => e.stopPropagation());
 
   el.querySelectorAll("[data-act]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
+      closeAllRoomMenus();
       const act = btn.dataset.act;
 
       if (act === "copy") {

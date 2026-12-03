@@ -8,6 +8,8 @@ import {
   updateDoc,
   deleteDoc,
   onSnapshot,
+  query,
+  where,
 } from "firebase/firestore";
 import { firebaseConfig } from "../../firebase-config.js";
 
@@ -21,19 +23,45 @@ try {
   const chatRef = (chatId) => doc(db, "chats", chatId);
   const messagesRef = (chatId) => collection(db, "chats", chatId, "messages");
 
+  // Ek user ki saari alag chat sessions. Sorting client par hoti hai, isliye
+  // Firestore composite index ki zarurat nahi hai.
+  function messagesQueryForUser(userKey) {
+    return query(collection(db, "chats"), where("userKey", "==", userKey));
+  }
+
   window.__userChat = {
     async startChat(chatId, data) {
-      await setDoc(
-        chatRef(chatId),
-        {
-          userName: data.userName,
-          problem: data.problem,
-          status: "open",
-          createdAt: data.createdAt,
-          lastAt: data.createdAt,
-          updatedAt: Date.now(),
+      const now = Date.now();
+      const fields = {
+        userName: data.userName,
+        problem: data.problem,
+        status: "open",
+        sessionId: data.sessionId || chatId,
+        sessionNo: Number(data.sessionNo) || 1,
+        createdAt: data.createdAt,
+        lastAt: data.lastAt || now,
+        updatedAt: now,
+      };
+      if (data.userKey) fields.userKey = data.userKey;
+      if (data.lastMessage) fields.lastMessage = data.lastMessage;
+      await setDoc(chatRef(chatId), fields, { merge: true });
+    },
+
+    watchUserSessions(userKey, onItems) {
+      if (!userKey) {
+        onItems([]);
+        return () => {};
+      }
+      return onSnapshot(
+        messagesQueryForUser(userKey),
+        (snap) => {
+          const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          items.sort(
+            (a, b) => (b.lastAt || b.createdAt || 0) - (a.lastAt || a.createdAt || 0)
+          );
+          onItems(items);
         },
-        { merge: true }
+        () => onItems([])
       );
     },
 

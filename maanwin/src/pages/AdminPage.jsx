@@ -209,6 +209,41 @@ const markup = (
           <small className="setting-status" id="chatUrlStatus">Live Chat link is not configured.</small>
         </label>
 
+        <p className="field-group">Chat Appearance</p>
+
+        <div className="chat-settings-card">
+          <div className="list-head">
+            <div>
+              <h2>Chat Logo</h2>
+              <p className="list-sub">Yeh logo user chat header aur Live Chat popup dono me dikhega.</p>
+            </div>
+          </div>
+
+          <div className="inline-error" id="chatSettingsError" role="alert"></div>
+
+          <label className="field" htmlFor="setChatLogoUrl">
+            <span>Support Logo URL</span>
+            <input type="url" id="setChatLogoUrl" placeholder="https://example.com/logo.png" autoComplete="off" />
+            <small>Chat Manager se settings alag kar di gayi hain: logo sirf yahan Settings page se badlega.</small>
+          </label>
+
+          <div className="chat-logo-preview">
+            <span>Preview</span>
+            <div className="chat-logo-box"><img id="chatLogoPreview" src="/logo/maanwin-logo-dark.webp" alt="Chat logo preview" /></div>
+          </div>
+
+          <div className="settings-actions">
+            <button type="button" className="btn btn-blue" id="saveChatSettingsBtn">
+              <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              Save Chat Settings
+            </button>
+            <a className="btn btn-secondary" href="/chat/index.html" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path></svg>
+              Open User Chat
+            </a>
+          </div>
+        </div>
+
         <p className="field-group">Complaint Telegram Alerts</p>
 
         <label className="field" htmlFor="setToken">
@@ -290,40 +325,15 @@ const markup = (
       </div>
 
       <div className="inline-error" id="chatsError" role="alert"></div>
+
+      <div className="problem-filters" aria-label="Filter chat sessions">
+        <button type="button" className="filter-chip active" data-chat-filter="all">All Sessions <span id="chatCountAll">0</span></button>
+        <button type="button" className="filter-chip" data-chat-filter="open">Open <span id="chatCountOpen">0</span></button>
+        <button type="button" className="filter-chip" data-chat-filter="closed">Closed <span id="chatCountClosed">0</span></button>
+      </div>
+
+      <p className="list-sub chat-session-help">Har row ek alag chat session hai. Session number aur ID se user ki nayi/purani chat pehchanein.</p>
       <div id="chatsList"><p className="loading">Loading chats...</p></div>
-    </div>
-
-    <div className="card chat-settings-card">
-      <div className="list-head">
-        <div>
-          <h2>Chat Settings</h2>
-          <p className="list-sub">User chat page par support ka logo yahan se set karein.</p>
-        </div>
-      </div>
-
-      <div className="inline-error" id="chatSettingsError" role="alert"></div>
-
-      <label className="field" htmlFor="setChatLogoUrl">
-        <span>Support Logo URL</span>
-        <input type="url" id="setChatLogoUrl" placeholder="https://example.com/logo.png" autoComplete="off" />
-        <small>User chat header me yeh admin logo dikhega. Khali chhodoge to default maanwin logo rahega.</small>
-      </label>
-
-      <div className="chat-logo-preview">
-        <span>Preview</span>
-        <div className="chat-logo-box"><img id="chatLogoPreview" src="/logo/maanwin-logo-dark.webp" alt="Chat logo preview" /></div>
-      </div>
-
-      <div className="settings-actions">
-        <button type="button" className="btn btn-blue" id="saveChatSettingsBtn">
-          <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          Save Chat Settings
-        </button>
-        <a className="btn btn-secondary" href="/chat/index.html" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path></svg>
-          Open User Chat
-        </a>
-      </div>
     </div>
 
     <button type="button" className="back-btn" id="chatsBackBtn">← All Complaints</button>

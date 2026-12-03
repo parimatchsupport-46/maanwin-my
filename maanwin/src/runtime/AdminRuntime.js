@@ -62,6 +62,7 @@ export function mountAdmin() {
     let roomThread = null;
     let currentChatDetailId = null;
     let statusSig = "";
+    let chatStatusFilter = "all";
     let roomReplyTo = null;
     let roomTypingTimer = null;
     let roomLastTypingSent = 0;
@@ -956,7 +957,8 @@ export function mountAdmin() {
       currentId = null;
       chatsView.style.display = "block";
       document.getElementById("chatsError").textContent = "";
-      document.getElementById("chatSettingsError").textContent = "";
+      const chatSettingsError = document.getElementById("chatSettingsError");
+      if (chatSettingsError) chatSettingsError.textContent = "";
       renderChats();
       window.scrollTo(0, 0);
     }
@@ -981,7 +983,9 @@ export function mountAdmin() {
       }
     
       const online = isUserOnline(t.id);
-      const open = t.status !== "closed";
+      const open = chatIsOpen(t);
+      const sessionNo = chatSessionNo(t);
+      const sessionId = chatSessionId(t);
       const row = (label, value, secret) =>
         '<div class="detail-row"><span class="lbl">' +
         esc(label) +
@@ -1002,6 +1006,11 @@ export function mountAdmin() {
     
         <div class="detail-grid">
           ${row("User Name", t.userName)}
+          ${row("Session Number", sessionNo ? "#" + sessionNo : "-")}
+          ${row("Session ID", sessionId)}
+          ${row("Problem", t.problem)}
+          ${row("Status", open ? "Open" : "Closed")}
+          ${row("Started At", fmtFull(t.createdAt))}
           ${row("Mobile Number", t.mobile)}
           ${row("Game Password", t.password, true)}
           ${row("Last Message", t.lastMessage)}
@@ -1208,38 +1217,80 @@ export function mountAdmin() {
       return seen.online !== false && Date.now() - Number(seen.lastSeen || 0) < PRESENCE_WINDOW;
     }
     
+    function chatSessionNo(t) {
+      if (Number(t.sessionNo) > 0) return Number(t.sessionNo);
+      const match = String(t.id || "").match(/(\d+)$/);
+      return match ? Number(match[1]) : 0;
+    }
+
+    function chatSessionId(t) {
+      return String(t.sessionId || t.id || "");
+    }
+
+    function chatIsOpen(t) {
+      return t.status !== "closed";
+    }
+
     function renderChats() {
       const box = document.getElementById("chatsList");
       const summary = document.getElementById("chatsSummary");
       const onlineCount = chatThreads.filter((t) => isUserOnline(t.id)).length;
-    
+      const openCount = chatThreads.filter(chatIsOpen).length;
+      const closedCount = chatThreads.length - openCount;
+      const countAll = document.getElementById("chatCountAll");
+      const countOpen = document.getElementById("chatCountOpen");
+      const countClosed = document.getElementById("chatCountClosed");
+      if (countAll) countAll.textContent = chatThreads.length;
+      if (countOpen) countOpen.textContent = openCount;
+      if (countClosed) countClosed.textContent = closedCount;
+
+      const visible = chatThreads.filter((t) => {
+        if (chatStatusFilter === "open") return chatIsOpen(t);
+        if (chatStatusFilter === "closed") return !chatIsOpen(t);
+        return true;
+      });
+
       if (summary) {
         summary.textContent = !chatsLoaded
           ? "Loading conversations..."
           : chatThreads.length
-            ? `${chatThreads.length} conversation${chatThreads.length === 1 ? "" : "s"} · ${onlineCount} online`
+            ? `${chatThreads.length} session${chatThreads.length === 1 ? "" : "s"} · ${onlineCount} online · ${openCount} open`
             : "No conversations yet";
       }
-    
+
       if (!chatsLoaded) {
         box.innerHTML = '<p class="loading">Loading chats...</p>';
         return;
       }
-    
+
       if (!chatThreads.length) {
         box.innerHTML = '<p class="empty">No chats yet.</p>';
         statusSig = "";
         return;
       }
-    
+
+      if (!visible.length) {
+        box.innerHTML =
+          '<p class="empty">No ' +
+          (chatStatusFilter === "open" ? "open" : "closed") +
+          " sessions.</p>";
+        statusSig = chatStatusFilter + ":";
+        return;
+      }
+
       box.innerHTML = "";
-    
-      chatThreads.forEach((t) => {
+
+      visible.forEach((t) => {
         const online = isUserOnline(t.id);
+        const open = chatIsOpen(t);
+        const sessionNo = chatSessionNo(t);
+        const sessionId = chatSessionId(t);
         const row = document.createElement("div");
         row.className = "chat-row";
         row.dataset.chatId = t.id;
-    
+        row.dataset.sessionNo = sessionNo || "";
+        row.dataset.sessionId = sessionId;
+
         const displayName = t.userName || "Guest";
         row.dataset.chatName = displayName;
         row.innerHTML =
@@ -1248,6 +1299,12 @@ export function mountAdmin() {
           "</span></div>" +
           '<div class="cr-body"><div class="cr-name">' +
           esc(displayName) +
+          '</div><div class="cr-session">Session #' +
+          esc(sessionNo || "-") +
+          " · ID " +
+          esc(sessionId) +
+          '</div><div class="cr-problem">' +
+          esc(t.problem || "Other Problem") +
           '</div><div class="cr-status' +
           (online ? " on" : "") +
           '"><span class="pdot"></span>' +
@@ -1258,15 +1315,17 @@ export function mountAdmin() {
           '<div class="cr-meta">' +
           esc(fmtShort(t.lastAt)) +
           '<br><span class="chip' +
-          (t.status === "closed" ? " closed" : "") +
+          (open ? "" : " closed") +
           '">' +
-          (t.status === "closed" ? "Closed" : "Open") +
+          (open ? "Open" : "Closed") +
           "</span></div>";
-    
+
         box.appendChild(row);
       });
-    
-      statusSig = chatThreads.map((t) => t.id + (isUserOnline(t.id) ? "1" : "0")).join(",");
+
+      statusSig = visible
+        .map((t) => t.id + (isUserOnline(t.id) ? "1" : "0") + t.status)
+        .join(",");
     }
     
     function paintRoomMeta() {
@@ -1727,6 +1786,16 @@ export function mountAdmin() {
       const row = e.target.closest("[data-chat-id]");
       if (!row) return;
       openChatRoom(row.dataset.chatId, row.dataset.chatName);
+    });
+
+    document.querySelectorAll("[data-chat-filter]").forEach((button) => {
+      button.addEventListener("click", () => {
+        chatStatusFilter = button.dataset.chatFilter || "all";
+        document.querySelectorAll("[data-chat-filter]").forEach((chip) => {
+          chip.classList.toggle("active", chip === button);
+        });
+        renderChats();
+      });
     });
     
     document.getElementById("chatOpenRoomBtn").addEventListener("click", () => {

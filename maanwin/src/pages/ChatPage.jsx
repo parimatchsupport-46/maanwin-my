@@ -6,7 +6,7 @@ const markup = (
 <header className="header">
     <div className="header-inner">
       <button type="button" className="back-btn" id="backBtn" aria-label="Go back">
-        <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path></svg>
       </button>
       <div className="chat-peer">
         <div className="agent-logo"><img id="adminLogo" src="/logo/maanwin-logo-dark.webp" alt="Support" /></div>
@@ -55,7 +55,7 @@ const markup = (
   <div className="modal-overlay" id="startModal" role="dialog" aria-modal="true" aria-labelledby="startTitle">
     <div className="modal-card">
       <div className="modal-icon">
-        <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"></path></svg>
+        <img id="startLogo" src="/logo/maanwin-logo-dark.webp" alt="Support logo" />
       </div>
       <h2 id="startTitle">Live Chat</h2>
       <p className="modal-sub">Tell us who you are and how we can help. Our support team will reply shortly.</p>
@@ -71,11 +71,22 @@ const markup = (
             <option value="Deposit Problem">Deposit Problem</option>
             <option value="Withdrawal Problem">Withdrawal Problem</option>
             <option value="Account Problem">Account Problem</option>
+            <option value="Other Problem">Other Problem</option>
           </select>
         </label>
         <p className="modal-error" id="startError" role="alert"></p>
         <button type="submit" className="btn-primary" id="startChatBtn">Start Chat</button>
       </form>
+
+      <div className="chat-history" id="chatHistory" hidden>
+        <div className="history-head">
+          <b>Your chat sessions</b>
+          <span id="historyCount"></span>
+        </div>
+        <p className="history-note">Tap an old session to continue that conversation.</p>
+        <div className="history-list" id="chatHistoryList"></div>
+      </div>
+
       <button type="button" className="modal-close" id="startCancel" aria-label="Close">×</button>
     </div>
   </div>

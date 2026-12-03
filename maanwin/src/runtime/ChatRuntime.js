@@ -28,9 +28,14 @@ export function mountChat() {
     const chatMeta = document.getElementById("chatMeta");
     const chatUserLabel = document.getElementById("chatUserLabel");
     const chatProblemLabel = document.getElementById("chatProblemLabel");
+    const chatHistory = document.getElementById("chatHistory");
+    const chatHistoryList = document.getElementById("chatHistoryList");
+    const historyCount = document.getElementById("historyCount");
     const toastEl = document.getElementById("toast");
-    
+
     const STORE_KEY = "maanwin_chat_session";
+    const SESSIONS_KEY = "maanwin_chat_sessions";
+    const DEFAULT_LOGO = "/logo/maanwin-logo-dark.webp";
     const ONLINE_WINDOW = 75000;
     
     let api = null;
@@ -43,6 +48,8 @@ export function mountChat() {
     let messagesUnsub = null;
     let threadUnsub = null;
     let presenceUnsub = null;
+    let sessionsUnsub = null;
+    let remoteSessions = [];
     let typingTimer = null;
     let lastTypingSent = 0;
     let toastTimer = null;
@@ -87,6 +94,245 @@ export function mountChat() {
       try {
         localStorage.setItem(STORE_KEY, JSON.stringify(session));
       } catch {}
+    }
+
+    function loadSessions() {
+      let sessions = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem(SESSIONS_KEY) || "[]");
+        if (Array.isArray(parsed)) sessions = parsed.filter((item) => item && item.chatId);
+      } catch {}
+
+      // Purana single-session key bhi history me migrate karo.
+      const legacy = loadSession();
+      if (legacy && !sessions.some((item) => item.chatId === legacy.chatId)) {
+        sessions.push(legacy);
+      }
+
+      const seen = new Set();
+      sessions = sessions
+        .filter((item) => {
+          if (!item.chatId || seen.has(item.chatId)) return false;
+          seen.add(item.chatId);
+          return true;
+        })
+        .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
+
+      // Purane sessions ko stable session number do taaki admin aur user
+      // dono ek hi session ko pehchan saken.
+      const used = new Set(
+        sessions.map((item) => Number(item.sessionNo)).filter((n) => Number.isFinite(n) && n > 0)
+      );
+      let nextNo = 1;
+      sessions.forEach((item) => {
+        if (!Number(item.sessionNo)) {
+          while (used.has(nextNo)) nextNo += 1;
+          item.sessionNo = nextNo;
+          used.add(nextNo);
+        }
+        if (!item.userKey) item.userKey = getUserKey();
+        if (!item.lastAt) item.lastAt = item.createdAt || Date.now();
+      });
+
+      const normalized = sessions.sort(
+        (a, b) => Number(b.lastAt || b.createdAt || 0) - Number(a.lastAt || a.createdAt || 0)
+      );
+      // Session number ko persist karo taaki har reload par badle nahi.
+      saveSessions(normalized);
+      return normalized;
+    }
+
+    function nextSessionNo() {
+      const userKey = getUserKey();
+      return (
+        loadSessions()
+          .filter((item) => item.userKey === userKey)
+          .reduce((max, item) => Math.max(max, Number(item.sessionNo) || 0), 0) + 1
+      );
+    }
+
+    function saveSessions(sessions) {
+      try {
+        localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions.slice(0, 50)));
+      } catch {}
+    }
+
+    function upsertSession(session, makeCurrent) {
+      if (!session || !session.chatId) return;
+      const sessions = loadSessions();
+      const index = sessions.findIndex((item) => item.chatId === session.chatId);
+      const previous = index >= 0 ? sessions[index] : {};
+      const merged = {
+        ...previous,
+        ...session,
+        createdAt: session.createdAt || previous.createdAt || Date.now(),
+        lastAt: session.lastAt || previous.lastAt || session.createdAt || Date.now(),
+      };
+      if (index >= 0) sessions[index] = merged;
+      else sessions.unshift(merged);
+      saveSessions(sessions);
+      if (makeCurrent) saveSession(merged);
+    }
+
+    function updateCurrentSession(fields) {
+      if (!chatId) return;
+      const current = loadSession() || { chatId };
+      upsertSession({ ...current, ...fields, chatId }, true);
+    }
+
+    function shortSessionId(id) {
+      const value = String(id || "");
+      return value.length > 12 ? value.slice(0, 8) + "…" + value.slice(-4) : value;
+    }
+
+    function getUserKey() {
+      try {
+        let key = localStorage.getItem("maanwin_chat_user_key");
+        if (!key) {
+          key = "user_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+          localStorage.setItem("maanwin_chat_user_key", key);
+        }
+        return key;
+      } catch {
+        return "user_" + Math.random().toString(36).slice(2, 11);
+      }
+    }
+
+    function fmtSessionDate(ts) {
+      const d = new Date(ts || Date.now());
+      const sameDay = d.toDateString() === new Date().toDateString();
+      if (sameDay) return "Today, " + fmtTime(ts);
+      return fmtDate(ts) + ", " + fmtTime(ts);
+    }
+
+    function mergeSessions(localSessions, serverSessions) {
+      const map = new Map();
+      localSessions.forEach((session) => map.set(session.chatId, { ...session }));
+      serverSessions.forEach((session) => {
+        if (!session || !session.chatId) return;
+        const local = map.get(session.chatId) || {};
+        map.set(session.chatId, {
+          ...local,
+          chatId: session.chatId,
+          userName: session.userName || local.userName || "Guest",
+          problem: session.problem || local.problem || "Other Problem",
+          userKey: session.userKey || local.userKey || getUserKey(),
+          sessionNo: Number(session.sessionNo) || local.sessionNo || 0,
+          createdAt: session.createdAt || local.createdAt || Date.now(),
+          lastAt: session.lastAt || local.lastAt || session.createdAt || Date.now(),
+          lastMessage: session.lastMessage || local.lastMessage || "",
+          status: session.status || local.status || "open",
+        });
+      });
+
+      const used = new Set();
+      let nextNo = 1;
+      return Array.from(map.values())
+        .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0))
+        .map((session) => {
+          let number = Number(session.sessionNo) || 0;
+          if (!number || used.has(number)) {
+            while (used.has(nextNo)) nextNo += 1;
+            number = nextNo;
+          }
+          used.add(number);
+          return { ...session, sessionNo: number };
+        })
+        .sort(
+          (a, b) => Number(b.lastAt || b.createdAt || 0) - Number(a.lastAt || a.createdAt || 0)
+        );
+    }
+
+    function renderChatHistory() {
+      if (!chatHistory || !chatHistoryList) return;
+      const sessions = mergeSessions(loadSessions(), remoteSessions);
+      saveSessions(sessions);
+      chatHistory.hidden = sessions.length === 0;
+      if (historyCount) {
+        historyCount.textContent = sessions.length
+          ? sessions.length + (sessions.length === 1 ? " session" : " sessions")
+          : "";
+      }
+      chatHistoryList.innerHTML = "";
+
+      sessions.forEach((session) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "history-item" + (session.chatId === chatId ? " active" : "");
+        button.dataset.chatId = session.chatId;
+        button.dataset.sessionNo = session.sessionNo || "";
+        button.setAttribute(
+          "aria-label",
+          "Continue session " +
+            (session.sessionNo || "") +
+            " with " +
+            (session.userName || "Guest") +
+            ", " +
+            (session.problem || "Support")
+        );
+        button.innerHTML =
+          '<span class="history-avatar">' +
+          esc((session.userName || "U").trim().charAt(0).toUpperCase() || "U") +
+          "</span>" +
+          '<span class="history-body">' +
+          '<span class="history-top"><b>' +
+          esc(session.userName || "Guest") +
+          "</b><time>" +
+          esc(fmtSessionDate(session.lastAt || session.createdAt)) +
+          "</time></span>" +
+          '<span class="history-problem ' +
+          (session.status === "closed" ? "closed" : "open") +
+          '">' +
+          esc(session.problem || "Support") +
+          " · " +
+          (session.status === "closed" ? "Closed" : "Open") +
+          "</span>" +
+          '<span class="history-last">' +
+          esc(session.lastMessage || "Tap to continue this chat") +
+          "</span>" +
+          '<span class="history-id">Session #' +
+          esc(session.sessionNo || "-") +
+          " · ID " +
+          esc(shortSessionId(session.chatId)) +
+          "</span>" +
+          "</span>";
+        button.addEventListener("click", () => resumeChat(session.chatId));
+        chatHistoryList.appendChild(button);
+      });
+    }
+
+    function resumeChat(id) {
+      const session = loadSessions().find((item) => item.chatId === id);
+      if (!session || !api) return;
+      const resumed = {
+        ...session,
+        status: "open",
+        lastAt: Date.now(),
+      };
+      saveSession(resumed);
+      upsertSession(resumed, true);
+      chatSession = resumed;
+      chatId = resumed.chatId;
+      startModal.hidden = true;
+      connect(resumed);
+      renderChatHistory();
+      // Closed session dobara open ho jaye, purane messages waisi ke waisे rahen.
+      api
+        .startChat(chatId, {
+          userName: resumed.userName || "Guest",
+          problem: resumed.problem || "Other Problem",
+          createdAt: resumed.createdAt || Date.now(),
+          lastAt: Date.now(),
+          userKey: resumed.userKey || getUserKey(),
+          sessionNo: resumed.sessionNo || 1,
+          sessionId: resumed.chatId,
+        })
+        .then(() => {
+          updateCurrentSession({ status: "open", lastAt: Date.now() });
+          renderChatHistory();
+        })
+        .catch(() => {});
+      showToast("Previous chat opened", "ok");
     }
     
     function newChatId() {
@@ -298,15 +544,18 @@ export function mountChat() {
     }
     
     function applySettings(data) {
-      const logoUrl = String((data && data.chatLogoUrl) || "").trim();
-      if (logoUrl && !/^(javascript|data):/i.test(logoUrl)) {
-        const img = document.getElementById("adminLogo");
-        img.src = logoUrl;
+      const saved = String((data && data.chatLogoUrl) || "").trim();
+      const logoUrl = saved && !/^(javascript|data):/i.test(saved) ? saved : DEFAULT_LOGO;
+      // Chat header aur start popup dono me admin dwara set logo dikhe.
+      ["adminLogo", "startLogo"].forEach((id) => {
+        const img = document.getElementById(id);
+        if (!img) return;
         img.onerror = () => {
           img.onerror = null;
-          img.src = "/logo/maanwin-logo-dark.webp";
+          img.src = DEFAULT_LOGO;
         };
-      }
+        img.src = logoUrl;
+      });
     }
     
     function paintThread(t) {
@@ -316,11 +565,24 @@ export function mountChat() {
       pres.innerHTML = '<span class="dot' + (online ? " on" : "") + '"></span>' + (online ? "Online" : "Offline");
     
       if (t && t.userName) {
-        chatSession = { ...(chatSession || {}), userName: t.userName, problem: t.problem || "" };
+        chatSession = {
+          ...(chatSession || {}),
+          userName: t.userName,
+          problem: t.problem || "",
+          status: t.status || "open",
+        };
         chatMeta.hidden = false;
         chatUserLabel.textContent = t.userName;
         chatProblemLabel.textContent = t.problem || "Support";
         if (t.problem) chatProblemLabel.hidden = false;
+        updateCurrentSession({
+          userName: t.userName,
+          problem: t.problem || "",
+          status: t.status || "open",
+          lastAt: t.lastAt || Date.now(),
+          lastMessage: t.lastMessage || (chatSession && chatSession.lastMessage) || "",
+        });
+        if (startModal && !startModal.hidden) renderChatHistory();
       }
     
       if (t && Number(t.adminTyping) > Date.now() - 6000) {
@@ -392,27 +654,57 @@ export function mountChat() {
     }
     
     function startChatFlow(userName, problem) {
+      // Har nayi Live Chat entry ek alag session hoti hai. Purani session
+      // history me rehti hai aur wahan se dobara open ki ja sakti hai.
       const existing = loadSession();
-      const session = {
-        chatId: existing && existing.chatId ? existing.chatId : newChatId(),
-        userName,
-        problem,
-        createdAt: existing && existing.createdAt ? existing.createdAt : Date.now(),
-      };
-    
+      const continuingSame =
+        existing &&
+        existing.chatId &&
+        existing.userName === userName &&
+        existing.problem === problem &&
+        existing.status !== "closed";
+      const session = continuingSame
+        ? { ...existing, userName, problem, status: "open", lastAt: Date.now() }
+        : {
+            chatId: newChatId(),
+            userKey: getUserKey(),
+            sessionNo: nextSessionNo(),
+            userName,
+            problem,
+            status: "open",
+            createdAt: Date.now(),
+            lastAt: Date.now(),
+          };
+
       saveSession(session);
+      upsertSession(session, true);
       chatSession = session;
       chatId = session.chatId;
-    
+
       return api
         .startChat(chatId, {
           userName: session.userName,
           problem: session.problem,
           createdAt: session.createdAt,
+          lastAt: session.lastAt,
+          userKey: session.userKey,
+          sessionNo: session.sessionNo,
+          sessionId: session.chatId,
         })
         .then(() => {
           connect(session);
-          return sendDetailsMessage(session);
+          renderChatHistory();
+          return continuingSame ? null : sendDetailsMessage(session);
+        })
+        .then(() => {
+          if (!continuingSame) {
+            updateCurrentSession({
+              lastMessage: "Name: " + userName + " · " + problem,
+              lastAt: Date.now(),
+              status: "open",
+            });
+          }
+          renderChatHistory();
         });
     }
     
@@ -424,7 +716,8 @@ export function mountChat() {
         userNameInput.value = session.userName;
         if (session.problem) problemInput.value = session.problem;
       }
-    
+
+      renderChatHistory();
       startModal.hidden = false;
       userNameInput.focus();
     }
@@ -433,6 +726,12 @@ export function mountChat() {
       if (window.__userChat) {
         api = window.__userChat;
         api.watchSettings(applySettings);
+        if (!sessionsUnsub && typeof api.watchUserSessions === "function") {
+          sessionsUnsub = api.watchUserSessions(getUserKey(), (items) => {
+            remoteSessions = items || [];
+            if (startModal && !startModal.hidden) renderChatHistory();
+          });
+        }
         initChat();
         return;
       }
@@ -473,6 +772,12 @@ export function mountChat() {
     });
     
     document.getElementById("startCancel").addEventListener("click", () => {
+      // Modal entry par koi active session nahi hota; agar chat khuli hai to
+      // use bhi band karke hi home par jao.
+      if (startModal.hidden && chatId) {
+        leaveToHome();
+        return;
+      }
       window.location.href = "/";
     });
     
@@ -501,6 +806,12 @@ export function mountChat() {
         .then(() => {
           cancelReply();
           autoScroll();
+          updateCurrentSession({
+            lastMessage: text,
+            lastAt: Date.now(),
+            status: "open",
+          });
+          renderChatHistory();
         })
         .catch((err) => showToast("Send failed: " + (err.message || err), "err"))
         .finally(() => {
@@ -560,6 +871,8 @@ export function mountChat() {
         };
         if (replyTo) payload.replyTo = replyTo;
         await api.sendMessage(chatId, payload);
+        updateCurrentSession({ lastMessage: "📷 Photo", lastAt: Date.now(), status: "open" });
+        renderChatHistory();
         cancelReply();
         showToast("Photo sent", "ok");
       } catch (err) {
@@ -567,9 +880,29 @@ export function mountChat() {
       }
     });
     
-    document.getElementById("backBtn").addEventListener("click", () => {
-      window.location.href = "/";
-    });
+    function closeCurrentSession() {
+      if (!chatId) return Promise.resolve();
+      const now = Date.now();
+      updateCurrentSession({ status: "closed", lastAt: now });
+      if (!api) return Promise.resolve();
+      try {
+        api.setTyping(chatId, "user", 0);
+      } catch {}
+      try {
+        return Promise.resolve(api.closeChat(chatId)).catch(() => {});
+      } catch {
+        return Promise.resolve();
+      }
+    }
+
+    function leaveToHome() {
+      const closing = closeCurrentSession();
+      Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 700))]).finally(() => {
+        window.location.href = "/";
+      });
+    }
+
+    document.getElementById("backBtn").addEventListener("click", leaveToHome);
     
     document.getElementById("imgClose").addEventListener("click", closeImage);
     document.getElementById("imgOverlay").addEventListener("click", (e) => {
@@ -611,6 +944,12 @@ export function mountChat() {
     EventTarget.prototype.addEventListener = __nativeAdd;
   }
   return function cleanup() {
+    try {
+      if (sessionsUnsub) sessionsUnsub();
+      if (messagesUnsub) messagesUnsub();
+      if (threadUnsub) threadUnsub();
+      if (presenceUnsub) presenceUnsub();
+    } catch {}
     __tracked.forEach(([target, type, listener, options]) => {
       try { __nativeRemove.call(target, type, listener, options); } catch {}
     });

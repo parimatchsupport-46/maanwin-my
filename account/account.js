@@ -83,24 +83,8 @@ function startSettingsWatch(tries) {
 }
 
 function openLiveChat() {
-  if (!settingsData) {
-    showToast("Please wait a moment and try again.");
-    return;
-  }
-
-  const url = String(settingsData.chatUrl || "").trim();
-
-  if (!url || /^(javascript|data|vbscript):/i.test(url)) {
-    showToast("Live chat is not available right now. Please send a complaint.");
-    return;
-  }
-
-  // Admin panel me set kiye gaye Live Chat link par redirect karo.
-  let target = url;
-  if (!/^https?:\/\//i.test(target) && !target.startsWith("/") && !target.startsWith("../")) {
-    target = PAGE_PREFIX + target;
-  }
-  window.location.href = target;
+  // Built-in live chat page par le jao jahan name/problem popup khulega.
+  window.location.href = PAGE_PREFIX + "chat/index.html";
 }
 
 // Menu: button header ke right side me hai, menu left side se khulta hai.

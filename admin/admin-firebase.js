@@ -140,8 +140,29 @@ try {
       return ref.id;
     },
 
+    updateMessage(chatId, id, fields) {
+      return updateDoc(doc(db, "chats", chatId, "messages", id), fields);
+    },
+
     deleteMessage(chatId, id) {
       return deleteDoc(doc(db, "chats", chatId, "messages", id));
+    },
+
+    setTyping(chatId, who, value) {
+      const field = who === "admin" ? "adminTyping" : "userTyping";
+      return setDoc(
+        doc(db, "chats", chatId),
+        { [field]: value, updatedAt: Date.now() },
+        { merge: true }
+      );
+    },
+
+    setChatStatus(chatId, status) {
+      return setDoc(
+        doc(db, "chats", chatId),
+        { status, updatedAt: Date.now(), adminTyping: 0 },
+        { merge: true }
+      );
     },
 
     watchPresence(onMap) {
@@ -151,7 +172,10 @@ try {
           const map = {};
           snap.docs.forEach((d) => {
             const data = d.data() || {};
-            map[d.id] = data.lastSeen || 0;
+            map[d.id] = {
+              lastSeen: data.lastSeen || 0,
+              online: data.online !== false,
+            };
           });
           onMap(map);
         },

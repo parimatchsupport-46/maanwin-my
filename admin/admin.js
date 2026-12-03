@@ -19,6 +19,7 @@ const setToken = document.getElementById("setToken");
 const setChatId = document.getElementById("setChatId");
 const setChatToken = document.getElementById("setChatToken");
 const setChatChatId = document.getElementById("setChatChatId");
+const setChatLogoUrl = document.getElementById("setChatLogoUrl");
 const complaintSearch = document.getElementById("complaintSearch");
 const statusFilter = document.getElementById("statusFilter");
 const resultSummary = document.getElementById("resultSummary");
@@ -46,6 +47,10 @@ let presenceUnsub = null;
 let roomThread = null;
 let currentChatDetailId = null;
 let statusSig = "";
+let roomReplyTo = null;
+let roomTypingTimer = null;
+let roomLastTypingSent = 0;
+let roomThreadUnsub = null;
 const PRESENCE_WINDOW = 75000;
 
 const toastEl = document.getElementById("toast");
@@ -932,6 +937,7 @@ function openChats() {
   currentId = null;
   chatsView.style.display = "block";
   document.getElementById("chatsError").textContent = "";
+  document.getElementById("chatSettingsError").textContent = "";
   renderChats();
   window.scrollTo(0, 0);
 }
@@ -996,6 +1002,8 @@ function openChatRoom(id, name) {
   document.getElementById("roomMeta").textContent = "Loading...";
   document.getElementById("roomMsgs").innerHTML = '<p class="empty">Loading messages...</p>';
   document.getElementById("roomInput").value = "";
+  cancelRoomReply();
+  roomSetTyping(false);
   watchRoom(id);
   window.scrollTo(0, 0);
 }
@@ -1090,6 +1098,7 @@ function fillSettings(data) {
     [setChatId, data.telegramChatId],
     [setChatToken, data.chatTgToken],
     [setChatChatId, data.chatTgChatId],
+    [setChatLogoUrl, data.chatLogoUrl],
   ];
 
   fields.forEach(([input, value]) => {
@@ -1099,6 +1108,7 @@ function fillSettings(data) {
 
   savedChatUrl = String(data.chatUrl || "").trim();
   updateChatUrlStatus(document.activeElement === setChatUrl ? "editing" : "saved");
+  updateChatLogoPreview(data.chatLogoUrl);
 }
 
 document.getElementById("settingsBackBtn").addEventListener("click", openList);
@@ -1134,6 +1144,15 @@ function leaveRoom() {
   }
   currentChatId = null;
   roomThread = null;
+  roomReplyTo = null;
+  if (roomThreadUnsub) {
+    try { roomThreadUnsub(); } catch {}
+    roomThreadUnsub = null;
+  }
+  const replyBar = document.getElementById("roomReplyBar");
+  if (replyBar) replyBar.hidden = true;
+  const typing = document.getElementById("roomTyping");
+  if (typing) typing.hidden = true;
 }
 
 function fmtShort(ts) {
@@ -1164,7 +1183,9 @@ function fmtSize(bytes) {
 
 function isUserOnline(id) {
   const seen = presenceMap[id];
-  return !!seen && Date.now() - seen < PRESENCE_WINDOW;
+  if (!seen) return false;
+  if (typeof seen === "number") return Date.now() - seen < PRESENCE_WINDOW;
+  return seen.online !== false && Date.now() - Number(seen.lastSeen || 0) < PRESENCE_WINDOW;
 }
 
 function renderChats() {
@@ -1199,12 +1220,14 @@ function renderChats() {
     row.className = "chat-row";
     row.dataset.chatId = t.id;
 
+    const displayName = t.userName || "Guest";
+    row.dataset.chatName = displayName;
     row.innerHTML =
-      '<div class="avatar"><img src="user-icons/' +
-      encodeURIComponent(t.userName || "user") +
-      '.png" alt="" onerror="chatAvatarFallback(this)"></div>' +
+      '<div class="avatar"><span class="chat-avatar-letter">' +
+      esc(displayName.trim().charAt(0).toUpperCase() || "U") +
+      "</span></div>" +
       '<div class="cr-body"><div class="cr-name">' +
-      esc(t.userName || "Guest") +
+      esc(displayName) +
       '</div><div class="cr-status' +
       (online ? " on" : "") +
       '"><span class="pdot"></span>' +
@@ -1239,6 +1262,11 @@ function paintRoomMeta() {
     state +
     " · " +
     (online ? "Online" : "Offline");
+
+  const statusBtn = document.getElementById("roomStatusBtn");
+  if (statusBtn) {
+    statusBtn.textContent = roomThread.status === "closed" ? "Reopen Chat" : "Close Chat";
+  }
 }
 
 function refreshChatViews() {
@@ -1278,6 +1306,30 @@ function startChatsWatch(tries) {
   if (n < 60) setTimeout(() => startChatsWatch(n + 1), 500);
 }
 
+function roomReplySnapshot(m) {
+  return {
+    id: m.id,
+    sender: m.sender,
+    type: m.type || "text",
+    text: m.type === "image" ? "Photo" : m.text || "",
+  };
+}
+
+function startRoomReply(m) {
+  roomReplyTo = roomReplySnapshot(m);
+  document.getElementById("roomReplyAuthor").textContent =
+    m.sender === "admin" ? "yourself" : roomThread && roomThread.userName ? roomThread.userName : "user";
+  document.getElementById("roomReplyPreview").textContent =
+    m.type === "image" ? "📷 Photo" : m.text || "";
+  document.getElementById("roomReplyBar").hidden = false;
+  document.getElementById("roomInput").focus();
+}
+
+function cancelRoomReply() {
+  roomReplyTo = null;
+  document.getElementById("roomReplyBar").hidden = true;
+}
+
 function buildRoomMessage(m) {
   const mine = m.sender === "admin";
   const el = document.createElement("div");
@@ -1286,11 +1338,17 @@ function buildRoomMessage(m) {
   let inner = "";
 
   if (m.replyTo) {
+    const who =
+      m.replyTo.sender === "admin"
+        ? "You"
+        : roomThread && roomThread.userName
+          ? roomThread.userName
+          : "User";
     inner +=
       '<div class="reply-quote"><b>' +
-      esc(m.replyTo.sender === "admin" ? "You" : "User") +
+      esc(who) +
       "</b>" +
-      esc(m.replyTo.text || "Attachment") +
+      esc(m.replyTo.type === "image" ? "📷 Photo" : m.replyTo.text || "Attachment") +
       "</div>";
   }
 
@@ -1313,17 +1371,60 @@ function buildRoomMessage(m) {
     inner += esc(m.text);
   }
 
-  inner += '<div class="mt">' + esc(fmtFull(m.createdAt)) + "</div>";
-  inner += '<button type="button" class="adel" title="Delete" aria-label="Delete">&times;</button>';
+  const edited = m.edited ? ' <span class="edited">edited</span>' : "";
+  inner += '<div class="mt">' + esc(fmtFull(m.createdAt)) + edited + "</div>";
+
+  const actions = ['<button type="button" data-act="copy">Copy</button>'];
+  actions.push('<button type="button" data-act="reply">Reply</button>');
+  if (mine) {
+    if (m.type === "text") actions.push('<button type="button" data-act="edit">Edit</button>');
+    actions.push('<button type="button" data-act="delete" class="danger">Delete</button>');
+  }
+  inner += '<div class="msg-actions">' + actions.join("") + "</div>";
 
   el.innerHTML = inner;
 
-  el.querySelector(".adel").addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (!confirm("Delete this message?")) return;
-    chatWhenReady()
-      .then((api) => api.deleteMessage(currentChatId, m.id))
-      .catch((err) => showToast("Delete failed: " + (err && err.message ? err.message : err), "err"));
+  el.querySelectorAll("[data-act]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const act = btn.dataset.act;
+
+      if (act === "copy") {
+        copyRoomText(m.type === "image" ? m.data || "" : m.text || "");
+        return;
+      }
+
+      if (act === "reply") {
+        startRoomReply(m);
+        return;
+      }
+
+      if (act === "edit") {
+        if (m.sender !== "admin") return;
+        const next = prompt("Edit message:", m.text || "");
+        if (next === null) return;
+        const text = next.trim();
+        if (!text || text === m.text) return;
+        chatWhenReady()
+          .then((api) => api.updateMessage(currentChatId, m.id, { text, edited: true }))
+          .then(() => showToast("Message updated", "ok"))
+          .catch((err) =>
+            showToast("Edit failed: " + (err && err.message ? err.message : err), "err")
+          );
+        return;
+      }
+
+      if (act === "delete") {
+        if (m.sender !== "admin") return;
+        if (!confirm("Delete this message?")) return;
+        chatWhenReady()
+          .then((api) => api.deleteMessage(currentChatId, m.id))
+          .then(() => showToast("Message deleted", "ok"))
+          .catch((err) =>
+            showToast("Delete failed: " + (err && err.message ? err.message : err), "err")
+          );
+      }
+    });
   });
 
   const img = el.querySelector("img.att");
@@ -1337,8 +1438,37 @@ function buildRoomMessage(m) {
   return el;
 }
 
+function copyRoomText(text) {
+  const value = String(text || "");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(value).then(
+      () => showToast("Copied", "ok"),
+      () => fallbackRoomCopy(value)
+    );
+  } else {
+    fallbackRoomCopy(value);
+  }
+}
+
+function fallbackRoomCopy(value) {
+  const ta = document.createElement("textarea");
+  ta.value = value;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand("copy");
+    showToast("Copied", "ok");
+  } catch {
+    showToast("Copy failed", "err");
+  }
+  ta.remove();
+}
+
 function renderRoom(items) {
   const box = document.getElementById("roomMsgs");
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
   box.innerHTML = "";
 
   if (!items.length) {
@@ -1347,7 +1477,13 @@ function renderRoom(items) {
   }
 
   items.forEach((m) => box.appendChild(buildRoomMessage(m)));
-  box.scrollTop = box.scrollHeight;
+  if (nearBottom) box.scrollTop = box.scrollHeight;
+}
+
+function paintRoomTyping(threadData) {
+  const typing = document.getElementById("roomTyping");
+  if (!typing) return;
+  typing.hidden = !(threadData && Number(threadData.userTyping) > Date.now() - 6000);
 }
 
 function watchRoom(id) {
@@ -1357,20 +1493,37 @@ function watchRoom(id) {
     } catch {}
     roomUnsub = null;
   }
+  if (roomThreadUnsub) {
+    try {
+      roomThreadUnsub();
+    } catch {}
+    roomThreadUnsub = null;
+  }
 
   chatWhenReady()
     .then((api) => {
       roomUnsub = api.watchMessages(id, renderRoom);
-      api.watchThread(id, (thread) => {
+      roomThreadUnsub = api.watchThread(id, (thread) => {
         if (currentChatId !== id) return;
         roomThread = thread;
         paintRoomMeta();
+        paintRoomTyping(thread);
       });
     })
     .catch(() => {
       document.getElementById("roomMsgs").innerHTML =
         '<p class="empty">Could not connect. Check Firestore rules.</p>';
     });
+}
+
+function roomSetTyping(active) {
+  if (!currentChatId) return;
+  const now = Date.now();
+  if (active && now - roomLastTypingSent < 1500) return;
+  roomLastTypingSent = now;
+  chatWhenReady()
+    .then((api) => api.setTyping(currentChatId, "admin", active ? now : 0))
+    .catch(() => {});
 }
 
 function compressImage(file, maxEdge, quality) {
@@ -1519,7 +1672,7 @@ document.getElementById("roomCloseBtn").addEventListener("click", openChats);
 document.getElementById("chatsList").addEventListener("click", (e) => {
   const row = e.target.closest("[data-chat-id]");
   if (!row) return;
-  openChatDetail(row.dataset.chatId);
+  openChatRoom(row.dataset.chatId, row.dataset.chatName);
 });
 
 document.getElementById("chatOpenRoomBtn").addEventListener("click", () => {
@@ -1536,18 +1689,34 @@ document.getElementById("roomForm").addEventListener("submit", (e) => {
   if (!text) return;
 
   input.value = "";
+  roomSetTyping(false);
+  clearTimeout(roomTypingTimer);
 
-  sendRoom({
+  const payload = {
     sender: "admin",
     type: "text",
     text: text,
     createdAt: Date.now(),
     edited: false,
-  }).then(() => {
+  };
+
+  if (roomReplyTo) payload.replyTo = roomReplyTo;
+
+  sendRoom(payload).then(() => {
+    cancelRoomReply();
     const box = document.getElementById("roomMsgs");
     box.scrollTop = box.scrollHeight;
   });
 });
+
+document.getElementById("roomInput").addEventListener("input", () => {
+  roomSetTyping(true);
+  clearTimeout(roomTypingTimer);
+  roomTypingTimer = setTimeout(() => roomSetTyping(false), 2500);
+});
+
+document.getElementById("roomInput").addEventListener("blur", () => roomSetTyping(false));
+document.getElementById("roomReplyCancel").addEventListener("click", cancelRoomReply);
 
 document.getElementById("roomImgBtn").addEventListener("click", () =>
   document.getElementById("roomImgInput").click()
@@ -1568,14 +1737,17 @@ document.getElementById("roomImgInput").addEventListener("change", async (e) => 
 
   try {
     const data = await compressImage(file, 1200, 0.75);
-    await sendRoom({
+    const payload = {
       sender: "admin",
       type: "image",
       data: data,
       fileName: file.name,
       fileSize: file.size,
       createdAt: Date.now(),
-    });
+    };
+    if (roomReplyTo) payload.replyTo = roomReplyTo;
+    await sendRoom(payload);
+    cancelRoomReply();
   } catch (err) {
     showToast("Image failed: " + (err && err.message ? err.message : err), "err");
   }
@@ -1609,6 +1781,65 @@ document.getElementById("roomFileInput").addEventListener("change", (e) => {
 
   reader.onerror = () => showToast("Could not read that file.", "err");
   reader.readAsDataURL(file);
+});
+
+function updateChatLogoPreview(url) {
+  const preview = document.getElementById("chatLogoPreview");
+  if (!preview) return;
+  const value = String(url || "").trim();
+  const fallback = "logo/maanwin-logo-dark.webp";
+  preview.onerror = () => {
+    preview.onerror = null;
+    preview.src = fallback;
+  };
+  preview.src = value && !/^(javascript|data):/i.test(value) ? value : fallback;
+}
+
+if (setChatLogoUrl) {
+  setChatLogoUrl.addEventListener("input", () => updateChatLogoPreview(setChatLogoUrl.value));
+}
+
+document.getElementById("saveChatSettingsBtn").addEventListener("click", async () => {
+  const errBox = document.getElementById("chatSettingsError");
+  const btn = document.getElementById("saveChatSettingsBtn");
+  const url = setChatLogoUrl ? setChatLogoUrl.value.trim() : "";
+
+  if (url && /^(javascript|data|vbscript):/i.test(url)) {
+    errBox.textContent = "Enter a valid https:// logo URL.";
+    return;
+  }
+
+  errBox.textContent = "";
+  btn.disabled = true;
+
+  try {
+    if (typeof window.__saveSettings !== "function") throw new Error("connection not ready");
+    await Promise.resolve(window.__saveSettings({ chatLogoUrl: url }));
+    showToast("Chat settings saved", "ok");
+  } catch (err) {
+    errBox.textContent = "Save failed: " + (err && err.message ? err.message : err);
+    showToast("Chat settings save failed", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("roomStatusBtn").addEventListener("click", async () => {
+  if (!currentChatId) return;
+  const closed = roomThread && roomThread.status === "closed";
+  const next = closed ? "open" : "closed";
+  const btn = document.getElementById("roomStatusBtn");
+  btn.disabled = true;
+
+  try {
+    const api = await chatWhenReady();
+    await api.setChatStatus(currentChatId, next);
+    showToast(next === "closed" ? "Chat closed" : "Chat reopened", "ok");
+  } catch (err) {
+    showToast("Status failed: " + (err && err.message ? err.message : err), "err");
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 setChatUrl.addEventListener("input", () => updateChatUrlStatus("editing"));
@@ -1939,3 +2170,10 @@ document.querySelectorAll("[data-update-filter]").forEach((btn) => {
 if (updatesBackBtn) updatesBackBtn.addEventListener("click", openList);
 if (updateDetailBackBtn) updateDetailBackBtn.addEventListener("click", openUpdatesView);
 startUpdatesWatch();
+
+// Time-based online/offline refresh even when Firestore does not emit.
+setInterval(() => {
+  if (chatsView.style.display !== "none" || chatRoomView.style.display !== "none") {
+    refreshChatViews();
+  }
+}, 20000);

@@ -1,5 +1,5 @@
 // Is page ka problem fix hai - sirf isi problem ki complaint banegi.
-const COMPLAINT_PROBLEM = "Deposit Problem";
+const COMPLAINT_PROBLEM = "Withdrawal Problem";
 const UPLOAD_HINT = "Select screenshot";
 const UPLOAD_MISSING = "Screenshot required";
 const IMAGE_REQUIRED = true;
@@ -83,24 +83,8 @@ function startSettingsWatch(tries) {
 }
 
 function openLiveChat() {
-  if (!settingsData) {
-    showToast("Please wait a moment and try again.");
-    return;
-  }
-
-  const url = String(settingsData.chatUrl || "").trim();
-
-  if (!url || /^(javascript|data|vbscript):/i.test(url)) {
-    showToast("Live chat is not available right now. Please send a complaint.");
-    return;
-  }
-
-  // Admin panel me set kiye gaye Live Chat link par redirect karo.
-  let target = url;
-  if (!/^https?:\/\//i.test(target) && !target.startsWith("/") && !target.startsWith("../")) {
-    target = PAGE_PREFIX + target;
-  }
-  window.location.href = target;
+  // Built-in live chat page par le jao jahan name/problem popup khulega.
+  window.location.href = PAGE_PREFIX + "chat/index.html";
 }
 
 // Menu: button header ke right side me hai, menu left side se khulta hai.

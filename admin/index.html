@@ -48,6 +48,11 @@
         <span>Dashboard</span>
       </button>
 
+      <button type="button" class="menu-item" data-page="chats">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"></path></svg>
+        <span>Chat Manager</span>
+      </button>
+
       <button type="button" class="menu-item" data-page="visitors">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path><circle cx="10" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
         <span>Visitors</span>
@@ -217,7 +222,7 @@
         <label class="field" for="setChatUrl">
           <span>Live Chat URL</span>
           <input type="url" id="setChatUrl" placeholder="https://t.me/your_username" autocomplete="off" />
-          <small>Home page ke Live Chat card ke Get Help button par click karne par user isi URL par redirect hoga. Khali chhodoge to user ko "Live chat is not available" message dikhega.</small>
+          <small>Ab Live Chat built-in chat page (chat/index.html) par khulta hai. Yeh URL optional fallback/external link ke liye save rehta hai. Chat logo Chat Manager me set karein.</small>
           <small class="setting-status" id="chatUrlStatus">Live Chat link is not configured.</small>
         </label>
 
@@ -296,13 +301,46 @@
     <div class="card">
       <div class="list-head">
         <div>
-          <h2>Live Chats</h2>
+          <h2>Chat Manager</h2>
           <p class="list-sub" id="chatsSummary">Loading conversations...</p>
         </div>
       </div>
 
       <div class="inline-error" id="chatsError" role="alert"></div>
       <div id="chatsList"><p class="loading">Loading chats...</p></div>
+    </div>
+
+    <div class="card chat-settings-card">
+      <div class="list-head">
+        <div>
+          <h2>Chat Settings</h2>
+          <p class="list-sub">User chat page par support ka logo yahan se set karein.</p>
+        </div>
+      </div>
+
+      <div class="inline-error" id="chatSettingsError" role="alert"></div>
+
+      <label class="field" for="setChatLogoUrl">
+        <span>Support Logo URL</span>
+        <input type="url" id="setChatLogoUrl" placeholder="https://example.com/logo.png" autocomplete="off" />
+        <small>User chat header me yeh admin logo dikhega. Khali chhodoge to default maanwin logo rahega.</small>
+      </label>
+
+      <div class="chat-logo-preview">
+        <span>Preview</span>
+        <div class="chat-logo-box"><img id="chatLogoPreview" src="logo/maanwin-logo-dark.webp" alt="Chat logo preview" /></div>
+      </div>
+
+      <div class="settings-actions">
+        <button type="button" class="btn btn-blue" id="saveChatSettingsBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Save Chat Settings
+        </button>
+        <a class="btn btn-secondary" href="../chat/index.html" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path></svg>
+          Open User Chat
+        </a>
+      </div>
     </div>
 
     <button type="button" class="back-btn" id="chatsBackBtn">&#8592; All Complaints</button>
@@ -330,10 +368,26 @@
           <b id="roomName">Chat</b>
           <span id="roomMeta"></span>
         </div>
-        <button type="button" class="back-btn" id="roomCloseBtn">&#8592; Chats</button>
+        <div class="room-head-actions">
+          <button type="button" class="btn btn-secondary btn-small" id="roomStatusBtn">Close Chat</button>
+          <button type="button" class="back-btn" id="roomCloseBtn">&#8592; Chats</button>
+        </div>
       </div>
 
       <div class="room-msgs" id="roomMsgs"><p class="empty">Loading messages...</p></div>
+
+      <div class="typing room-typing" id="roomTyping" hidden>
+        <span></span><span></span><span></span>
+        <em>User is typing</em>
+      </div>
+
+      <div class="room-reply" id="roomReplyBar" hidden>
+        <div class="room-reply-info">
+          <b>Replying to <span id="roomReplyAuthor">user</span></b>
+          <span id="roomReplyPreview"></span>
+        </div>
+        <button type="button" id="roomReplyCancel" aria-label="Cancel reply">&times;</button>
+      </div>
 
       <form class="room-composer" id="roomForm">
         <button type="button" class="icon-btn" id="roomImgBtn" title="Send image" aria-label="Send image">

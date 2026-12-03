@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/webp" sizes="512x512" href="../FAVICON/maanwin-favicon.webp" />
+  <link rel="icon" type="image/png" sizes="512x512" href="../FAVICON/user-favicon.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="../FAVICON/user-favicon.png" />
+  <meta name="theme-color" content="#0F1421" />
+  <title>maanwin - All Complaints</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="mailbox.css" />
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-inner">
+      <img src="../logo/maanwin-logo-dark.webp" alt="Logo" class="logo" />
+      <span class="brand">COMPLAIN PAGE</span>
+    </div>
+
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Open menu" title="Menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+    </button>
+  </header>
+
+  <div class="menu-overlay" id="menuOverlay">
+    <nav class="menu-panel" aria-label="Main menu">
+      <div class="menu-head">
+        <span>Menu</span>
+        <button type="button" class="menu-x" id="menuClose" aria-label="Close menu">&times;</button>
+      </div>
+      <a class="menu-item" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M9.5 21v-6h5v6"></path></svg><span>Home Page</span></a>
+      <a class="menu-item active" href="../mailbox/index.html"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg><span>All Complaints</span></a>
+      <a class="menu-item" href="../terms/index.html"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M9 13h6"></path><path d="M9 17h6"></path></svg><span>Terms &amp; Conditions</span></a>
+      <a class="menu-item" href="../about/index.html"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg><span>About Page</span></a>
+    </nav>
+  </div>
+
+  <main class="container" id="mailboxView">
+    <div class="card">
+      <div class="mailbox-head">
+        <h1 class="title">All Complaints</h1>
+        <p class="mailbox-sub">Your sent complaints</p>
+      </div>
+
+      <div id="complaintList"></div>
+
+      <button type="button" class="back-btn" id="backBtn">&#8592; Back to Home</button>
+    </div>
+  </main>
+
+  <div class="img-overlay" id="imgOverlay">
+    <div class="img-modal">
+      <button type="button" class="img-close" id="imgClose" aria-label="Close image">&times;</button>
+      <img id="imgView" alt="Payment screenshot" />
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="mailbox.js"></script>
+  <script type="module" src="mailbox-firebase.js"></script>
+  <script type="module" src="../visitor-tracker.js"></script>
+</body>
+</html>

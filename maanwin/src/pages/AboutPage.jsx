@@ -1,0 +1,107 @@
+import { useEffect } from "react";
+import { mountAbout } from "../runtime/AboutRuntime";
+
+const markup = (
+<>
+<header className="header">
+    <div className="header-inner">
+      <img src="/logo/maanwin-logo-dark.webp" alt="Logo" className="logo" />
+      <span className="brand">COMPLAIN PAGE</span>
+    </div>
+
+    <button type="button" className="menu-btn" id="menuBtn" aria-label="Open menu" title="Menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+    </button>
+  </header>
+
+  <div className="menu-overlay" id="menuOverlay">
+    <nav className="menu-panel" aria-label="Main menu">
+      <div className="menu-head">
+        <span>Menu</span>
+        <button type="button" className="menu-x" id="menuClose" aria-label="Close menu">×</button>
+      </div>
+      <a className="menu-item" href="/index.html"><svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M9.5 21v-6h5v6"></path></svg><span>Home Page</span></a>
+      <a className="menu-item" href="/mailbox/index.html"><svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg><span>All Complaints</span></a>
+      <a className="menu-item" href="/terms/index.html"><svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M9 13h6"></path><path d="M9 17h6"></path></svg><span>Terms & Conditions</span></a>
+      <a className="menu-item active" href="/about/index.html"><svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg><span>About Page</span></a>
+    </nav>
+  </div>
+
+  <main className="container">
+    <div className="page-head">
+      <h1>About maanwin Help Center</h1>
+      <p>The maanwin Help Center is a simple support page where players can report their problems and check the status of their complaints in one place.</p>
+    </div>
+
+    <section className="info-card">
+      <h2>What We Help With</h2>
+      <ul className="points">
+        <li><strong>Deposit Problem</strong> - payment is done, but the balance is not added to your account.</li>
+        <li><strong>Withdrawal Problem</strong> - your withdrawal is pending, failed or taking too long.</li>
+        <li><strong>Account Problem</strong> - login problem, password problem or any other issue with your account.</li>
+        <li><strong>Live Chat</strong> - for instant help, start a chat with our support team directly from this website.</li>
+      </ul>
+    </section>
+
+    <div className="steps">
+      <div className="step-card">
+        <div className="step-num">1</div>
+        <h3>Choose Your Problem</h3>
+        <p>On the Home Page, select your problem card and click the Get Help button.</p>
+      </div>
+
+      <div className="step-card">
+        <div className="step-num">2</div>
+        <h3>Fill The Form</h3>
+        <p>Enter your correct details and upload a clear screenshot related to your problem.</p>
+      </div>
+
+      <div className="step-card">
+        <div className="step-num">3</div>
+        <h3>Track The Status</h3>
+        <p>Open the All Complaints page to see your complaint status - Pending or Successful.</p>
+      </div>
+    </div>
+
+    <section className="info-card">
+      <h2>Why Use This Help Center?</h2>
+      <ul className="points">
+        <li>One separate, easy form for every type of problem - no confusion.</li>
+        <li>Clear status for every complaint, so you always know what is happening.</li>
+        <li>A clear screenshot helps our team verify and solve your issue faster.</li>
+        <li>Sending a complaint is completely free, and our team tries to resolve most complaints within 30 minutes.</li>
+      </ul>
+    </section>
+
+    <section className="info-card">
+      <h2>Before Sending A Complaint</h2>
+      <ul className="points">
+        <li>Double-check your user name, mobile number and amount before submitting the form.</li>
+        <li>Send only one complaint for one problem, and keep your screenshot clear and original.</li>
+        <li>Never share your OTP, UPI PIN or bank password with anyone - our team never asks for these.</li>
+      </ul>
+    </section>
+
+    <section className="info-card highlight">
+      <h2>Our Goal</h2>
+      <p className="info-text">Our goal is simple - every genuine complaint should be checked properly and resolved as quickly as possible, with a clear status at every step. Some complaints need extra verification from the bank or payment side, and those can take a little more time. Thank you for your patience and for playing with maanwin.</p>
+    </section>
+
+    <div className="quick-links">
+      <a className="btn-link" href="/index.html">Go to Home Page</a>
+      <a className="btn-link secondary" href="/mailbox/index.html">View All Complaints</a>
+    </div>
+  </main>
+</>
+);
+
+export default function AboutPage() {
+  useEffect(() => {
+    const cleanup = mountAbout();
+    return () => {
+      if (typeof cleanup === "function") cleanup();
+    };
+  }, []);
+
+  return markup;
+}

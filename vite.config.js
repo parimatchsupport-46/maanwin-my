@@ -29,7 +29,6 @@ export default defineConfig({
         account: resolve(root, "account/index.html"),
         otherRequest: resolve(root, "other-request/index.html"),
         chat: resolve(root, "chat/index.html"),
-        admin: resolve(root, "admin/index.html"),
       },
     },
   },

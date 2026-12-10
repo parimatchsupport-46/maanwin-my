@@ -83,7 +83,7 @@ export function mountAdmin() {
     function avatarFallback(img) {
       if (img.dataset.stage !== "default") {
         img.dataset.stage = "default";
-        img.src = "/admin/user-icons/user.png";
+        img.src = "/user-icons/user.png";
         return;
       }
       img.onerror = null;
@@ -286,7 +286,7 @@ export function mountAdmin() {
           return `
             <button type="button" class="complaint-row" data-id="${esc(item.id)}" aria-label="Open complaint from ${name}">
               <span class="avatar">
-                <img src="/admin/user-icons/${encodeURIComponent(item.username || "user")}.png" alt="" onerror="avatarFallback(this)" />
+                <img src="/user-icons/${encodeURIComponent(item.username || "user")}.png" alt="" onerror="avatarFallback(this)" />
               </span>
               <span class="row-main">
                 <span class="row-name">${name}</span>
@@ -726,7 +726,7 @@ export function mountAdmin() {
           return `
             <button type="button" class="complaint-row" data-visitor-key="${esc(record.key)}" aria-label="Open visitor ${name}">
               <span class="avatar">
-                <img src="/admin/user-icons/${encodeURIComponent(avatarName)}.png" alt="" onerror="avatarFallback(this)" />
+                <img src="/user-icons/${encodeURIComponent(avatarName)}.png" alt="" onerror="avatarFallback(this)" />
               </span>
               <span class="row-main">
                 <span class="row-name">${name}</span>
